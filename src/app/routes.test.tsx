@@ -22,8 +22,15 @@ describe('router', () => {
     expect(html).not.toContain('not built yet');
   });
 
+  it('renders the question bank screen', () => {
+    const html = renderAt('/questions');
+    expect(html).toContain('<h1>Questions</h1>');
+    expect(html).toContain('New question');
+    expect(html).toContain('Loading questions');
+    expect(html).not.toContain('not built yet');
+  });
+
   it.each([
-    ['/questions', 'Question bank', 'Phase 2'],
     ['/history', 'History', 'Phase 4'],
     ['/progress', 'Progress', 'Phase 5'],
     ['/settings', 'Settings', 'Phases 5 and 6'],
@@ -34,10 +41,11 @@ describe('router', () => {
     expect(html).toContain('This screen is not built yet.');
   });
 
-  it('passes the attempt id to the writing screen', () => {
+  it('renders the writing workspace loader for /write/:attemptId', () => {
     const html = renderAt('/write/attempt-abc');
-    expect(html).toContain('<h1 id="page-title">Writing workspace</h1>');
-    expect(html).toContain('attempt-abc');
+    expect(html).toContain('Writing workspace');
+    expect(html).toContain('Loading attempt…');
+    expect(html).not.toContain('not built yet');
   });
 
   it('passes the attempt id to the scoring screen', () => {

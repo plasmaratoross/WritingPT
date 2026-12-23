@@ -8,16 +8,17 @@ _Last updated: 2026-12-24_
 |---|---|---|---|
 | 0 | Setup, routing, theme, scripts | Done | Build, lint and tests pass |
 | 1 | Domain logic and database | Done | All examples in `domain.md` pass as tests |
-| 2 | Question bank | Not started | CRUD and image survive a reload |
-| 3 | Editor, timer, autosave | Not started | Refresh mid-attempt loses no more than 2 s of typing; timer stays correct |
+| 2 | Question bank | Done | CRUD and image survive a reload |
+| 3 | Editor, timer, autosave | Done | Refresh mid-attempt loses no more than 2 s of typing; timer stays correct |
 | 4 | Self-scoring and history | Not started | One question holds 2+ attempts, one attempt holds 2+ scores |
 | 5 | Progress and backup | Not started | Export, wipe, import restores everything including images |
 | 6 | Polish | Not started | Keyboard use, mobile layout, empty and error states |
 
 ## Phase 0 — Setup, routing, theme, scripts
 
-**Status: Done (2026-12-24).** Phases 0 and 1 are implemented; every
-not-yet-built feature screen says so plainly and contains no fake controls.
+**Status: Done (2026-12-24).** Phases 0-3 are implemented; remaining
+not-yet-built feature screens (scoring, history, progress, settings) still say
+so plainly and contain no fake controls.
 
 ### What was built
 
@@ -285,6 +286,193 @@ append-only scores with rubric snapshots, and persisted timer fields.
    `APP_ESTIMATE_LABEL`, snapshot helpers, delete guards, and an overall-score
    consistency check in `addScore`.
 
+## Phase 2 — Question bank
+
+**Status: Done (2026-12-24).**
+
+### What was built
+
+- **Pure helpers (`src/domain/questions.ts`, 14 tests):** `parseTags`
+  (comma-separated, trimmed, inner spaces collapsed, case-insensitive
+  dedupe), `filterQuestions` (every search token must appear in title, prompt
+  or tags; accent- and case-insensitive; combines with the writing-type
+  filter), `validateQuestionForm`, `draftFromForm` and
+  `validateQuestionImage` (image type, non-empty, 5 MB limit).
+- **Screen `/questions`:**
+  - Question cards with writing-type badge, updated date, title, prompt, tags,
+    image thumbnail and actions Start writing / Edit / Delete.
+  - Search box, writing-type filter, clear-filters button and live
+    "N of M shown" counter.
+  - Inline add/edit form (`QuestionEditor`) with title, writing type, tags,
+    prompt and optional image (preview, replace, remove). Required-field errors
+    are shown inline with `aria-invalid`; saving goes through the Phase 1
+    repositories.
+  - Images are stored as `Blob`s and displayed by `BlobImage`, which creates
+    and revokes object URLs inside an effect (safe under StrictMode).
+  - Delete confirmation lives inside the card: focus moves to "Delete
+    question", Cancel returns focus to Delete, and no `window.confirm` is
+    used. A failed delete shows an error in the card.
+  - Empty states for "No questions yet" and "No questions match your search",
+    plus loading and load-error states with Try again.
+- **Styles:** shared buttons (primary, secondary, ghost, danger, small), form
+  fields, toolbar, cards, badges, tags, confirmation panel, empty and error
+  panels. All new colour pairs pass WCAG AA (lowest 5.30:1).
+- **Not included (nice-to-have):** random pick and favourites.
+
+### Key files
+
+```
+src/domain/questions.ts, questions.test.ts
+src/features/questions/QuestionsPage.tsx
+src/features/questions/QuestionEditor.tsx
+src/features/questions/QuestionCard.tsx
+src/ui/BlobImage.tsx, src/ui/format.ts
+src/app/styles.css
+tests/e2e/questions.spec.ts
+```
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run lint` | Pass |
+| `npm test` at Phase 2 checkpoint | 100 passed (added 14 question helpers) |
+| `npm run build` at Phase 2 checkpoint | Pass, 56 modules |
+| Playwright (question bank + shell) at Phase 2 checkpoint | 22 passed on desktop and mobile Chromium |
+| Question-bank e2e coverage | create with tags + image and reload; edit text/image/remove image and reload; cancel edit; search by title, prompt, tag and accent-free Vietnamese; no-match empty state and reset; type filter; inline validation; non-image rejection; delete confirm/cancel/focus/reload; no horizontal overflow on mobile |
+
+Not verified for Phase 2: browsers other than Chromium, real phones, and
+image formats beyond the PNG/SVG used in the tests.
+
+## Phase 3 — Editor, timer, autosave
+
+**Status: Done (2026-12-24).**
+
+### What was built
+
+- **Start flow:** every question card has "Start writing", which opens an
+  inline `StartAttemptPanel` (question → choose mode). It offers Mode
+  (Practice / Exam), Timer (Countdown / Count up) and Minutes (whole number
+  1-600, pre-filled from the writing type; free writing defaults to 30 and can
+  be changed). Pure `buildAttemptStart` and `validateTimerMinutes` live in
+  `src/domain/attempts.ts` (6 tests): they snapshot the question and type and
+  set `deadlineAt` only for a countdown.
+- **Writing workspace `/write/:attemptId`:**
+  - A sticky top bar (always visible, no animations): Practice/Exam badge,
+    timer label and clock, live word or character count against the minimum
+    ("Below minimum — you can still submit." / "Minimum met"), autosave state,
+    Pause/Resume (practice only) and Submit attempt.
+  - Question snapshot on the left (with image and tags), outline and notes
+    panel below it, plain-text serif editor on the right (spellcheck on in
+    practice, off in exam, read-only while submitting or locked). Below 880px
+    the three panels stack in order: question, notes, editor.
+  - Autosave at least every 750 ms while there are unsaved changes, plus an
+    immediate flush on `visibilitychange` (hidden) and `pagehide`. The
+    indicator shows Saving… / Saved / Not saved — retrying. A save that
+    finishes after submission is ignored quietly.
+  - Countdown warnings "5 minutes left" and "1 minute left" in a polite
+    status region. Practice at zero shows "Overtime" with +MM:SS and keeps the
+    editor editable. Exam at zero saves the latest text and locks (submits)
+    automatically.
+  - Manual submit asks inside the page ("Submit and lock" / "Keep writing",
+    with the safe choice focused) and then switches to the read-only view.
+  - Submitted view: "Submitted" badge, lock time, question snapshot, locked
+    answer and notes, plus links "Score this attempt" (Phase 4 placeholder)
+    and "Back to questions". No textarea is rendered for submitted text.
+  - Unknown attempt ids show "Attempt not found"; load failures show an error
+    with Try again.
+- **Home `/`:** quick start link to the question bank and a "Continue a draft"
+  list (title, type, mode, saved count, start time, Resume writing link), with
+  loading, error and "No drafts yet" empty states.
+- **Data safety:** `updateDraft` and `submitAttempt` now run their read and
+  write inside a Dexie transaction, so simultaneous autosave and pause/resume
+  patches merge instead of overwriting each other. The browser data harness
+  includes a concurrent-patch check.
+- **Not included (nice-to-have):** focus mode, font size, planning / writing
+  / checking split and mock test. Rewrite and re-scoring UI belong to Phase 4
+  (the data layer already supports `parentAttemptId` and append-only scores).
+
+### Key files
+
+```
+src/domain/attempts.ts, attempts.test.ts
+src/features/writing/StartAttemptPanel.tsx
+src/features/writing/WritePage.tsx
+src/features/writing/WritingWorkspace.tsx
+src/features/writing/SubmittedAttemptView.tsx
+src/features/writing/QuestionSnapshotPanel.tsx
+src/app/HomePage.tsx
+src/data/attempts.ts              (transactional draft updates)
+tests/e2e/writing.spec.ts
+```
+
+### Verification
+
+All commands were run on the final code.
+
+| Check | Command | Result |
+|---|---|---|
+| Typecheck | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | Pass, no warnings |
+| Unit tests | `npm test` | Pass: 9 files, 106 tests |
+| Production build | `npm run build` | Pass: 64 modules; JS 450.93 kB (gzip 140.25 kB), CSS 19.19 kB (gzip 4.30 kB) |
+| Playwright e2e | `npm run test:e2e` | Pass: 36 tests (18 cases x desktop Chromium and Pixel 7 mobile Chromium) |
+| Running-app walkthrough | Dev server (port 5176) + headless Chromium | Real-time typing then reload kept all text and notes, autosave showed Saved, timer was 39:58 before and 39:58 after reload; mobile 390px had no sideways overflow, sticky bar at top 0; zero console errors and zero failed requests; screenshots reviewed in light and dark |
+
+Writing e2e coverage in `tests/e2e/writing.spec.ts` (Playwright clock for
+deterministic time):
+
+- practice countdown: live count, minimum warning, autosave within 2 seconds,
+  notes autosave without affecting count, saving on tab hide, reload restores
+  text/notes/count/timer, 10-minute jumps move the clock by 10 minutes;
+- warnings at 5 and 1 minutes, pause freezes the clock, refresh while paused
+  stays paused, resume adds the paused time back, practice overtime at zero
+  stays editable;
+- exam mode: no Pause button, `spellcheck="false"`, warnings, crossing zero
+  saves the unsaved text and locks automatically, submitted view survives a
+  reload;
+- count-up: elapsed time, pause excludes paused time, reload continues from
+  the saved state, Home lists the draft and resumes it;
+- manual submit confirmation (Keep writing keeps the draft; Submit and lock
+  persists answer and notes, reload stays locked);
+- unknown attempt id shows the not-found state.
+
+The visual walkthrough also caught a desktop grid gap between the question and
+notes cards; the left column was wrapped in its own sidebar and the full suite
+was rerun afterwards. A contrast calculation over the new colours found the
+lowest ratio is still 5.30:1 (light accent on accent-soft); all pass AA.
+
+### Not verified
+
+- Firefox/Safari and real phones; the mobile checks use Pixel 7 viewport
+  emulation in Chromium only.
+- Actual browser spellchecker display (the `spellcheck` attribute is tested,
+  not the red underline UI), soft-keyboard behaviour on real phones.
+- A real laptop sleep/hibernate; timer correctness across large time jumps and
+  reloads is covered with the fake clock instead.
+- Screen-reader announcements of timer warnings and autosave status (status
+  regions exist; no screen reader was run).
+
+### Decisions and assumptions
+
+1. Count up is available in both modes. Exam count-up has no time limit and
+   therefore never auto-locks; only manual submit locks it. Countdown is the
+   default for both.
+2. Autosave runs on a 750 ms interval while changes are pending (bounded well
+   inside the 2 second rule even during continuous typing) and flushes
+   immediately on tab hide and page leave.
+3. Manual submit asks with an in-page confirmation; exam auto-lock at zero
+   saves and submits without asking. Both persist the latest unsaved text,
+   notes and count first.
+4. Practice at zero shows "Overtime" and keeps the editor editable; exam at
+   zero saves and switches to the read-only submitted view. Warnings are 5
+   minutes and 1 minute (count-up has no warnings).
+5. Auto-save and timer patches are transactional partial updates so they merge.
+6. Timer tick is 250 ms but remaining time is always derived from the stored
+   deadline; nothing is decremented.
+7. Rewrite UI is planned for Phase 4; the submitted view currently links back
+   to the question bank to start another attempt.
+
 ## How to run
 
 On this machine PowerShell blocks `npm.ps1`, so the commands below use
@@ -309,37 +497,59 @@ npm.cmd run test:e2e     # builds, then runs Playwright; first time: npx.cmd pla
 `test:e2e` needs ports 4173 (preview) and 5174 (dev server for the database
 harness) free. If a stale server is left running, stop it before rerunning.
 
-## What to check yourself (Phase 0)
+## What to check yourself (Phases 0-3)
 
-1. Home shows the title "Writing Lab", a calm light layout and the primary
-   navigation: Home, Questions, History, Progress, Settings.
-2. Click through every nav item and use the browser Back/Forward buttons.
-   Unbuilt screens show a "This screen is not built yet" notice.
-3. Change **Theme** to Dark, then Light, then System. Reload: the choice is
-   remembered and the page does not flash the wrong theme.
-4. Refresh on `/#/questions` and open `/#/write/demo-1` directly.
-5. Open an unknown address such as `/#/nope`; use "Back to home".
-6. Press Tab once and check "Skip to content" appears; press Enter and confirm
-   focus moves to the page content.
-7. Narrow the window or use a phone-sized viewport; navigation wraps cleanly
-   with no sideways scrolling.
+Shell and theme:
 
-## What to check yourself (Phase 1)
+1. Home shows "Writing Lab" with the five primary nav links and a working
+   theme selector (Dark / Light / System remembered after reload).
+2. Press Tab once; "Skip to content" appears and moves focus to the page
+   content. An unknown address such as `/#/nope` offers "Back to home".
 
-1. Run `npm.cmd test`: 86 tests pass, including the exact examples from
-   `domain.md` in `src/domain/count.test.ts`, `scoring.test.ts` and
-   `timer.test.ts`.
-2. Run `npm.cmd run dev`, open the app, then open DevTools > Application >
-   IndexedDB > `writing-lab`. After first load it contains the tables
-   `writingTypes` (4 presets), `rubrics` (3 rubrics), `questions`, `attempts`
-   and `scores`.
-3. Run `npm.cmd run test:e2e`: the database checks run against real IndexedDB
-   in desktop and mobile Chromium (16 tests pass).
-4. The screens are unchanged from Phase 0; they still show their upcoming
-   phase notices.
+Question bank:
+
+3. Open **Questions** → **New question**. Submitting empty shows inline errors.
+   Add a question with title, writing type, tags, prompt and an image; reload
+   and confirm card, tags and image are still there.
+4. Edit it: change text, remove the image, save, reload; edit again, add an
+   image, save, reload. Cancel on an edit leaves the question unchanged.
+5. Search by a title word, a prompt word, a tag and an accent-free Vietnamese
+   word (for example `tieng viet`); filter by writing type; a no-match search
+   shows the empty state with working clear buttons.
+6. Delete asks inside the card; Cancel keeps the question, Delete question
+   removes it, reload confirms it is gone.
+
+Writing workspace:
+
+7. On a question card click **Start writing**, choose Practice + Countdown and
+   start. Type: the word count updates live and the minimum warning stays
+   non-blocking. Wait about a second, reload: text, notes, count and timer are
+   restored.
+8. Practice: Pause freezes the timer; Resume continues without counting the
+   pause. With a short limit (for example 6 minutes) the 5-minute and
+   1-minute warnings appear, and at zero the timer shows Overtime while the
+   editor stays editable.
+9. Exam: there is no Pause button and no spellcheck; with a 1-minute limit it
+   saves and locks automatically at zero and shows "Submitted answer".
+10. Manual submit asks inside the page: "Keep writing" returns to the editor,
+    "Submit and lock" shows the read-only view; reload stays locked. "Score
+    this attempt" opens the Phase 4 placeholder screen.
+11. Home lists the draft under **Continue a draft**; **Resume writing** reopens
+    it. On a narrow/phone viewport the question, notes and editor stack and
+    the timer/count bar stays visible at the top with no sideways scrolling.
+
+Commands:
+
+```
+npm.cmd test        # 9 files, 106 tests
+npm.cmd run test:e2e  # builds, then 36 Playwright tests on desktop + mobile Chromium
+```
 
 ## Next phase
 
-Phase 2 — Question bank: CRUD screen, tags, search and image upload. Done when
-question CRUD and the uploaded image survive a reload. Not started; waiting for
-approval.
+Phase 4 — Self-scoring and history: rubric-based scoring screen (band per
+criterion, notes/evidence per criterion, checklist hints, ielts.org link,
+"App estimate" label), re-scoring appends a new score, history with filters
+and comparison, and a "Rewrite" action that starts a new attempt linked to the
+old one. Done when one question holds 2+ attempts and one attempt holds 2+
+scores. Not started; waiting for approval.

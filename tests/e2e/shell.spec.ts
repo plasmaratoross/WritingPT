@@ -47,10 +47,10 @@ test.describe('app shell', () => {
     await expect(page).toHaveURL(/#\/questions$/);
     await expect(page).toHaveTitle('Questions · Writing Lab');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Question bank',
+      'Questions',
     );
     await expect(
-      page.getByText('This screen is not built yet.', { exact: false }),
+      page.getByRole('heading', { name: 'No questions yet' }),
     ).toBeVisible();
     await expect(
       primaryNav.getByRole('link', { name: 'Questions' }),
@@ -59,11 +59,14 @@ test.describe('app shell', () => {
     await page.reload();
     await expect(page).toHaveURL(/#\/questions$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Question bank',
+      'Questions',
     );
+    await expect(
+      page.getByRole('heading', { name: 'No questions yet' }),
+    ).toBeVisible();
 
     const directVisits: Array<[string, string, string]> = [
-      ['/#/write/attempt-123', 'Writing workspace', 'attempt-123'],
+      ['/#/write/attempt-123', 'Attempt not found', 'does not exist'],
       ['/#/score/attempt-123', 'Self-scoring', 'attempt-123'],
       ['/#/history', 'History', 'compare drafts'],
       ['/#/progress', 'Progress', 'band trends'],

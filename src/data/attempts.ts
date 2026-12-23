@@ -96,38 +96,42 @@ export async function updateDraft(
   patch: DraftPatch,
   database: WritingLabDatabase = db,
 ): Promise<Attempt> {
-  const existing = await database.attempts.get(attemptId);
-  if (!existing) {
-    throw new Error(`Attempt "${attemptId}" was not found.`);
-  }
-  if (existing.status === 'submitted') {
-    throw new Error('Submitted attempts are locked and cannot be edited.');
-  }
+  // Read and write in one transaction so simultaneous patches (for example
+  // autosave of the text and a timer pause) cannot overwrite each other.
+  return database.transaction('rw', database.attempts, async () => {
+    const existing = await database.attempts.get(attemptId);
+    if (!existing) {
+      throw new Error(`Attempt "${attemptId}" was not found.`);
+    }
+    if (existing.status === 'submitted') {
+      throw new Error('Submitted attempts are locked and cannot be edited.');
+    }
 
-  const updated: Attempt = {
-    ...existing,
-    id: existing.id,
-    status: 'draft',
-  };
-  if (patch.text !== undefined) updated.text = patch.text;
-  if (patch.notes !== undefined) updated.notes = patch.notes;
-  if (patch.count !== undefined) updated.count = patch.count;
-  if (patch.startedAt !== undefined) updated.startedAt = patch.startedAt;
+    const updated: Attempt = {
+      ...existing,
+      id: existing.id,
+      status: 'draft',
+    };
+    if (patch.text !== undefined) updated.text = patch.text;
+    if (patch.notes !== undefined) updated.notes = patch.notes;
+    if (patch.count !== undefined) updated.count = patch.count;
+    if (patch.startedAt !== undefined) updated.startedAt = patch.startedAt;
 
-  if (patch.deadlineAt === null) {
-    delete updated.deadlineAt;
-  } else if (patch.deadlineAt !== undefined) {
-    updated.deadlineAt = patch.deadlineAt;
-  }
+    if (patch.deadlineAt === null) {
+      delete updated.deadlineAt;
+    } else if (patch.deadlineAt !== undefined) {
+      updated.deadlineAt = patch.deadlineAt;
+    }
 
-  if (patch.pausedAt === null) {
-    delete updated.pausedAt;
-  } else if (patch.pausedAt !== undefined) {
-    updated.pausedAt = patch.pausedAt;
-  }
+    if (patch.pausedAt === null) {
+      delete updated.pausedAt;
+    } else if (patch.pausedAt !== undefined) {
+      updated.pausedAt = patch.pausedAt;
+    }
 
-  await database.attempts.put(updated);
-  return updated;
+    await database.attempts.put(updated);
+    return updated;
+  });
 }
 
 /**
@@ -140,21 +144,23 @@ export async function submitAttempt(
   submittedAt: Timestamp,
   database: WritingLabDatabase = db,
 ): Promise<Attempt> {
-  const existing = await database.attempts.get(attemptId);
-  if (!existing) {
-    throw new Error(`Attempt "${attemptId}" was not found.`);
-  }
-  if (existing.status === 'submitted') {
-    throw new Error('Attempt is already submitted.');
-  }
+  return database.transaction('rw', database.attempts, async () => {
+    const existing = await database.attempts.get(attemptId);
+    if (!existing) {
+      throw new Error(`Attempt "${attemptId}" was not found.`);
+    }
+    if (existing.status === 'submitted') {
+      throw new Error('Attempt is already submitted.');
+    }
 
-  const submitted: Attempt = {
-    ...existing,
-    status: 'submitted',
-    submittedAt,
-  };
-  delete submitted.pausedAt;
+    const submitted: Attempt = {
+      ...existing,
+      status: 'submitted',
+      submittedAt,
+    };
+    delete submitted.pausedAt;
 
-  await database.attempts.put(submitted);
-  return submitted;
+    await database.attempts.put(submitted);
+    return submitted;
+  });
 }

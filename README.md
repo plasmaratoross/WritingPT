@@ -8,9 +8,11 @@ Everything stays in the browser. No accounts, no server, no analytics.
 
 ## Status
 
-**Phases 0-1 of 7 are complete**: project setup, hash routing, layout and
-theme; domain logic (counting, scoring, timer, presets) and the Dexie database
-layer. Feature screens still show their upcoming-phase notices. See
+**Phases 0-3 of 7 are complete**: project setup, hash routing, layout and
+theme; domain logic and the Dexie database layer; the question bank with tags,
+search and images; and the writing workspace with timer, live count,
+autosave, practice/exam modes and submit locking. Scoring, history, progress
+and settings still show their upcoming-phase notices. See
 [`docs/PROGRESS.md`](docs/PROGRESS.md) for what works now, verification
 results, decisions and what comes next.
 

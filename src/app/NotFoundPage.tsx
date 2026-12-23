@@ -12,7 +12,7 @@ export function NotFoundPage() {
         That address does not match any screen in Writing Lab.
       </p>
       <p>
-        <Link className="button" to="/">
+        <Link className="button button--primary" to="/">
           Back to home
         </Link>
       </p>

@@ -478,6 +478,23 @@ const checks: Array<{ name: string; run: () => Promise<void> }> = [
           'deadline shifted',
         );
 
+        // Simultaneous autosave and timer/notes patches are merged, not lost.
+        await Promise.all([
+          updateDraft(
+            first.id,
+            { text: 'Parallel autosave text', count: 3 },
+            database,
+          ),
+          updateDraft(first.id, { notes: 'Parallel notes' }, database),
+        ]);
+        const merged = await getAttempt(first.id, database);
+        assertEqual(
+          merged?.text,
+          'Parallel autosave text',
+          'concurrent text update kept',
+        );
+        assertEqual(merged?.notes, 'Parallel notes', 'concurrent notes update kept');
+
         // Editing the live question and writing type must not touch the attempt.
         await updateQuestion(
           question.id,
