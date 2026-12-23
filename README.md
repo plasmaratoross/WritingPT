@@ -8,8 +8,10 @@ Everything stays in the browser. No accounts, no server, no analytics.
 
 ## Status
 
-**Phase 0 of 7 is complete**: project setup, hash routing, layout and theme.
-See [`docs/PROGRESS.md`](docs/PROGRESS.md) for what works now, verification
+**Phases 0-1 of 7 are complete**: project setup, hash routing, layout and
+theme; domain logic (counting, scoring, timer, presets) and the Dexie database
+layer. Feature screens still show their upcoming-phase notices. See
+[`docs/PROGRESS.md`](docs/PROGRESS.md) for what works now, verification
 results, decisions and what comes next.
 
 ## Stack
