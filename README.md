@@ -8,13 +8,33 @@ Everything stays in the browser. No accounts, no server, no analytics.
 
 ## Status
 
-**Phases 0-3 of 7 are complete**: project setup, hash routing, layout and
-theme; domain logic and the Dexie database layer; the question bank with tags,
-search and images; and the writing workspace with timer, live count,
-autosave, practice/exam modes and submit locking. Scoring, history, progress
-and settings still show their upcoming-phase notices. See
-[`docs/PROGRESS.md`](docs/PROGRESS.md) for what works now, verification
-results, decisions and what comes next.
+**All phases (0-6) are complete.** Writing Lab is a working local-first app:
+
+- **Question bank:** add, edit, delete, tag, search and filter questions, with
+  optional images for Task 1 charts and maps.
+- **Writing workspace:** practice and exam modes, countdown and count-up
+  timers, 5- and 1-minute warnings, pause/resume (practice), overtime
+  (practice), automatic save and lock at zero (exam), live word or Han
+  character counting, outline notes, autosave and resubmission locking.
+- **Self-scoring:** rubric per writing type with original checklist hints,
+  band per criterion, evidence notes per criterion, error tags, live
+  **App estimate** overall band, and unlimited re-scoring where older scores
+  are kept.
+- **History:** every submitted attempt, filters, side-by-side comparison of
+  two attempts of the same question, read-only text view, and linked rewrites.
+- **Progress:** attempts per week, band trend per criterion (inline SVG chart
+  plus data table) and most frequent error tags.
+- **Settings and backup:** custom rubrics (own scale/step/rounding) and
+  writing types (time, minimum length, counting unit, rubric), shared theme
+  setting, JSON export including images, wipe, validated import, and a
+  last-backup reminder.
+- **Polish:** keyboard skip link, focus handling, loading/error/empty states,
+  mobile layouts and a top-level error boundary.
+
+See [`docs/PROGRESS.md`](docs/PROGRESS.md) for verification results,
+decisions, what was not verified and the optional nice-to-haves that were not
+built (mock test, focus mode, font size, timer split, random pick, favourites,
+Markdown export, text diff).
 
 ## Stack
 

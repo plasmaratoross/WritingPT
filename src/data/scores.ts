@@ -13,6 +13,13 @@ export async function listScores(
   return database.scores.where('attemptId').equals(attemptId).sortBy('createdAt');
 }
 
+/** All scores oldest first; used by history and progress screens. */
+export async function listAllScores(
+  database: WritingLabDatabase = db,
+): Promise<Score[]> {
+  return database.scores.orderBy('createdAt').toArray();
+}
+
 /**
  * Re-scoring always adds a new Score. There is no update function: existing
  * scores are never overwritten.

@@ -83,6 +83,35 @@ export function mockWritingBand(
   return roundScore((task1Band + 2 * task2Band) / 3, rounding);
 }
 
+/** All bands a rubric allows, from scaleMin to scaleMax by step. */
+export function rubricScaleValues(
+  rubric: Pick<Rubric, 'scaleMin' | 'scaleMax' | 'step'>,
+): number[] {
+  if (
+    !Number.isFinite(rubric.step) ||
+    rubric.step <= 0 ||
+    !Number.isFinite(rubric.scaleMin) ||
+    !Number.isFinite(rubric.scaleMax) ||
+    rubric.scaleMax < rubric.scaleMin
+  ) {
+    return [];
+  }
+
+  const steps = Math.round((rubric.scaleMax - rubric.scaleMin) / rubric.step);
+  const values: number[] = [];
+  for (let index = 0; index <= steps; index += 1) {
+    values.push(
+      Number((rubric.scaleMin + index * rubric.step).toPrecision(12)),
+    );
+  }
+  return values;
+}
+
+/** Bands are shown with one decimal place, for example 6.0 or 6.5. */
+export function formatBand(value: number): string {
+  return value.toFixed(1);
+}
+
 /** Checks that a value sits on the rubric's scale and step. */
 export function validateCriterionValue(rubric: Rubric, value: number): void {
   if (!Number.isFinite(value)) {

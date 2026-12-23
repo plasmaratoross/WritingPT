@@ -1,4 +1,5 @@
 export * from './attempts';
+export * from './backupMeta';
 export * from './db';
 export * from './ids';
 export * from './questions';

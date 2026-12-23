@@ -1,4 +1,5 @@
 import type {
+  Attempt,
   AttemptMode,
   Question,
   QuestionSnapshot,
@@ -63,6 +64,53 @@ export function buildAttemptStart(input: StartAttemptInput): AttemptStart {
       throw new RangeError(minutesError);
     }
     start.deadlineAt = input.now + input.minutes * 60_000;
+  }
+
+  return start;
+}
+
+export type RewriteOptions = Omit<StartAttemptInput, 'question' | 'type'>;
+
+export interface AttemptRewriteStart extends AttemptStart {
+  parentAttemptId: string;
+}
+
+function cloneQuestionSnapshot(snapshot: QuestionSnapshot): QuestionSnapshot {
+  const copy: QuestionSnapshot = {
+    title: snapshot.title,
+    prompt: snapshot.prompt,
+    tags: [...snapshot.tags],
+  };
+  if (snapshot.imageBlob !== undefined) {
+    copy.imageBlob = snapshot.imageBlob;
+  }
+  return copy;
+}
+
+/**
+ * Rewriting starts a fresh attempt linked to the old one. It reuses the old
+ * attempt's frozen question and type snapshots, so a rewrite still works after
+ * the original question or type was edited or deleted.
+ */
+export function buildRewriteStart(
+  previous: Attempt,
+  options: RewriteOptions,
+): AttemptRewriteStart {
+  const start: AttemptRewriteStart = {
+    questionId: previous.questionId,
+    parentAttemptId: previous.id,
+    questionSnapshot: cloneQuestionSnapshot(previous.questionSnapshot),
+    typeSnapshot: { ...previous.typeSnapshot },
+    mode: options.mode,
+    startedAt: options.now,
+  };
+
+  if (options.timer === 'countdown') {
+    const minutesError = validateTimerMinutes(options.minutes);
+    if (minutesError !== null) {
+      throw new RangeError(minutesError);
+    }
+    start.deadlineAt = options.now + options.minutes * 60_000;
   }
 
   return start;

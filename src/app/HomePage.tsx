@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listAttempts } from '../data';
+import { listAttempts, listQuestions } from '../data';
+import { loadLastBackupAt } from '../data/backupMeta';
+import { needsBackupReminder } from '../domain/backup';
 import type { Attempt } from '../domain/models';
 import { formatDateTime } from '../ui/format';
 import { usePageTitle } from './usePageTitle';
 
 type DraftsState =
   | { state: 'loading' }
-  | { state: 'ready'; drafts: Attempt[] }
+  | { state: 'ready'; drafts: Attempt[]; hasData: boolean }
   | { state: 'error'; message: string };
 
 export function HomePage() {
@@ -15,18 +17,24 @@ export function HomePage() {
 
   const [drafts, setDrafts] = useState<DraftsState>({ state: 'loading' });
   const [retryToken, setRetryToken] = useState(0);
+  const [now] = useState(() => Date.now());
+  const [lastBackupAt] = useState(() => loadLastBackupAt());
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const attempts = await listAttempts();
+        const [attempts, questions] = await Promise.all([
+          listAttempts(),
+          listQuestions(),
+        ]);
         if (cancelled) {
           return;
         }
         setDrafts({
           state: 'ready',
           drafts: attempts.filter((attempt) => attempt.status === 'draft'),
+          hasData: attempts.length > 0 || questions.length > 0,
         });
       } catch (error) {
         if (cancelled) {
@@ -49,6 +57,10 @@ export function HomePage() {
     setRetryToken((token) => token + 1);
   };
 
+  const showBackupReminder =
+    drafts.state === 'ready' &&
+    needsBackupReminder(lastBackupAt, now, drafts.hasData);
+
   return (
     <>
       <section className="page-intro">
@@ -59,6 +71,24 @@ export function HomePage() {
           rubric, and follow your progress. Everything stays in this browser.
         </p>
       </section>
+
+      {showBackupReminder && (
+        <section className="card backup-reminder" aria-labelledby="backup-reminder-heading">
+          <div>
+            <h2 id="backup-reminder-heading">Back up your data</h2>
+            <p className="muted-text">
+              Your questions, attempts and scores live only in this browser.
+              Clearing browser data would delete them.{' '}
+              {lastBackupAt === null
+                ? 'You have not exported a backup yet.'
+                : `Last backup: ${formatDateTime(lastBackupAt)}.`}
+            </p>
+          </div>
+          <Link className="button button--secondary button--small" to="/settings">
+            Go to backup
+          </Link>
+        </section>
+      )}
 
       <div className="home-sections">
         <section className="card home-quick" aria-labelledby="quick-start-heading">

@@ -10,15 +10,14 @@ _Last updated: 2026-12-24_
 | 1 | Domain logic and database | Done | All examples in `domain.md` pass as tests |
 | 2 | Question bank | Done | CRUD and image survive a reload |
 | 3 | Editor, timer, autosave | Done | Refresh mid-attempt loses no more than 2 s of typing; timer stays correct |
-| 4 | Self-scoring and history | Not started | One question holds 2+ attempts, one attempt holds 2+ scores |
-| 5 | Progress and backup | Not started | Export, wipe, import restores everything including images |
-| 6 | Polish | Not started | Keyboard use, mobile layout, empty and error states |
+| 4 | Self-scoring and history | Done | One question holds 2+ attempts, one attempt holds 2+ scores |
+| 5 | Progress and backup | Done | Export, wipe, import restores everything including images |
+| 6 | Polish | Done | Keyboard use, mobile layout, empty and error states |
 
 ## Phase 0 — Setup, routing, theme, scripts
 
-**Status: Done (2026-12-24).** Phases 0-3 are implemented; remaining
-not-yet-built feature screens (scoring, history, progress, settings) still say
-so plainly and contain no fake controls.
+**Status: Done (2026-12-24).** All phases 0-6 are now implemented; the
+temporary `PhaseNotice` placeholder component was removed in Phase 6.
 
 ### What was built
 
@@ -473,6 +472,285 @@ lowest ratio is still 5.30:1 (light accent on accent-soft); all pass AA.
 7. Rewrite UI is planned for Phase 4; the submitted view currently links back
    to the question bank to start another attempt.
 
+## Phase 4 — Self-scoring and history
+
+**Status: Done (2026-12-24).**
+
+### What was built
+
+- **Scoring screen `/score/:attemptId`:**
+  - Loads the attempt, the current rubric for its writing type (falling back
+    to the newest saved score's snapshot) and its scores. Drafts are sent back
+    to writing with a "still a draft" message and Resume writing link; unknown
+    ids show "Attempt not found"; load failures show Try again.
+  - Submitted text is read-only beside the rubric: Question and Submitted text
+    on the left, rubric form on the right; stacked under 880px.
+  - Rubric form: one fieldset per criterion with its original checklist hints,
+    a Band select limited to the rubric's scale and step, and a "Notes and
+    evidence" textarea per criterion (saved in `Score.comments` keyed by
+    criterion id).
+  - Live "App estimate" overall preview via `rubricOverall`; saving with
+    missing bands shows an inline error. Error tags are comma-separated,
+    deduplicated and saved to `Score.errorTags`.
+  - IELTS rubrics link to <https://ielts.org/> with a note that hints are
+    original self-checks, not official descriptors; custom rubrics show their
+    own scale and step and no IELTS link.
+  - Re-scoring never overwrites: saving resets the form, the button becomes
+    "Save another score", and previous scores stay listed newest first with
+    their own rubric snapshot, bands, notes, error tags and date. Score
+    timestamps are kept strictly increasing so order is stable after reload.
+- **History `/history`:**
+  - Submitted attempts newest first with type, mode and Rewrite badges,
+    submitted time, word/character count, number of scores and latest overall
+    with the "App estimate" label; unscored attempts say "Not scored yet".
+  - Actions: Score attempt / Score again, View text (read-only submitted
+    view), and Rewrite. Rewrite opens an inline options panel (same shared
+    `AttemptOptionsForm` as Start writing), creates a new draft linked by
+    `parentAttemptId` from the old attempt's frozen question/type snapshots,
+    and opens the writing workspace.
+  - Filters: search across title, prompt and tags (accent-insensitive),
+    writing type (from attempt snapshots), score status (all / scored / not
+    scored), clear buttons, live "N of M shown"; empty states for no attempts
+    and for no matches.
+  - Side-by-side comparison: tick Compare on two attempts of the same question
+    (other questions are disabled once one is selected). The panel compares
+    the latest score of each attempt by criterion name, including across
+    rubric versions, with each attempt's latest overall or "Not scored".
+- **Pure helpers:** `rubricScaleValues`, `formatBand` (`scoring.ts`);
+  `buildRewriteStart` (`attempts.ts`); `summarizeAttempts`,
+  `filterAttemptSummaries`, `historyTypeOptions`, `compareAttempts`
+  (`history.ts`); `listAllScores` repository.
+- **Not included (nice-to-have):** text diff in the comparison.
+
+### Key files
+
+```
+src/domain/history.ts, history.test.ts
+src/features/scoring/ScorePage.tsx
+src/features/history/HistoryPage.tsx
+src/features/writing/AttemptOptionsForm.tsx   (shared by Start writing and Rewrite)
+src/ui/useAsyncData.ts
+src/ui/InlineConfirm.tsx
+tests/e2e/scoring-history.spec.ts
+```
+
+### Verification (Phase 4 checkpoint)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run lint` | Pass |
+| `npm test` | 124 passed (new history, rewrite, scale/format tests) |
+| Playwright scoring/history + shell | 20 passed on desktop and mobile Chromium |
+| Scoring e2e coverage | read-only text beside rubric; IELTS criteria, original checklist hints, ielts.org link; missing-band error; live App estimate; per-criterion notes and error tags; first score 6.0; second score 6.5; old score 6.0, notes and tags kept; both scores after reload |
+| History e2e coverage | empty state; score from history; Rewrite panel with 10 minutes; two attempts on one question; Rewrite badge; second score 6.5; Compare checkboxes, hint, comparison table values (6.5 vs 6.0 overall, 6.0 vs 7.0 grammar), Clear comparison; search/type/score-status filters and empty state; draft scoring guard; unknown scoring id |
+
+Not verified at this checkpoint: Firefox/Safari and real mobile devices.
+
+## Phase 5 — Progress and backup
+
+**Status: Done (2026-12-24).**
+
+### What was built
+
+- **Progress `/progress`:**
+  - Empty state "No progress yet" when there are no submitted attempts.
+  - Attempts per week: last 8 local Monday-based weeks, zero-filled, with
+    count labels and accessible labels per column; plain CSS bars, no
+    animation.
+  - Band trend per criterion: `buildCriterionTrends` uses the latest score of
+    each submitted attempt and matches criteria by name across rubrics. Drawn
+    as an inline SVG line chart (no chart library) with rubric-based scale,
+    coloured series (CSS variables for light/dark), point titles, a legend
+    with latest bands, and an always-available data table captioned with the
+    App estimate note.
+  - Most frequent error tags: counted from the latest score of each submitted
+    attempt, sorted by count then alphabetically, with bars and text counts;
+    empty state when there are none.
+  - Loading and error states with Try again.
+- **Settings `/settings`:**
+  - Appearance: Theme select shared with the header through `ThemeProvider`
+    and `ThemeContext`; both selects stay in sync and the choice is still
+    stored under `writing-lab:theme` with the same pre-paint bootstrap.
+  - Writing types: list with details; inline add/edit form (name, default
+    minutes 1-600, minimum count of 0 or more, count unit words/characters,
+    rubric select); validation from `src/domain/settings.ts`; in-page delete
+    confirmation; repository in-use guard shown as an error; empty state.
+  - Rubrics: list with criteria, scale/step, rounding description and usage
+    count; inline add/edit form with dynamic criteria rows (name and hints
+    one per line, add/remove, at least one), minimum/maximum band, band step,
+    rounding mode (round down or round to nearest) and rounding step.
+    Validation covers required names, unique criterion names, scale order,
+    step dividing the range evenly and a positive rounding step. Editing a
+    rubric never changes saved scores. Delete uses in-page confirmation and
+    shows the in-use guard error.
+  - Backup (loaded lazily so Zod stays out of the main bundle):
+    - Shows "Last backup: never." or the last backup date, highlighted as a
+      warning when overdue. Home shows a "Back up your data" reminder when
+      local data exists and there is no backup or it is at least 7 days old
+      (`needsBackupReminder`), with a link to Settings; it disappears after an
+      export.
+    - Export backup (.json) downloads `writing-lab-backup-YYYY-MM-DD.json`
+      with all five tables; images are stored as `{ type, base64 }` in
+      questions and attempt snapshots. The last-backup time is saved in
+      localStorage and a notice lists the counts.
+    - Import a backup file parses JSON, validates the shape with Zod
+      (`backupFileSchema`) and checks references (type to rubric, question to
+      type, score to attempt), duplicate ids and score-overall consistency.
+      Invalid files show a readable error and change nothing. Valid files show
+      an in-page confirmation with date and counts ("Replace my data" /
+      "Cancel", with Cancel focused); confirming replaces all tables in one
+      Dexie transaction, cancelling leaves data untouched.
+    - Clear all data asks in-page ("Delete everything" / "Cancel", Cancel
+      focused) and wipes all five tables then restores the built-in presets in
+      one transaction.
+- **Pure helpers:** `weekStart`, `buildWeeklyAttemptCounts`,
+  `buildCriterionTrends`, `buildErrorTagCounts` (`progress.ts`);
+  `needsBackupReminder`, `backupFileName` (`backup.ts`); writing-type and
+  rubric form validation, hint line parsing and rounding descriptions
+  (`settings.ts`).
+- **Data:** `src/data/backup.ts` (`exportBackup`, `parseBackup`,
+  `applyBackup`, `importBackup`, `wipeDatabase`), `src/data/backupMeta.ts`
+  (last-backup localStorage helpers) and `listAllScores`.
+- **No new dependencies:** charts are inline SVG/CSS and JSON validation uses
+  Zod, which was already in the stack. One bug found by e2e was fixed:
+  `exportBackup` now reads inside the Dexie transaction and encodes images
+  after it closes, avoiding "Transaction committed too early".
+
+### Key files
+
+```
+src/domain/progress.ts, progress.test.ts
+src/domain/backup.ts, backup.test.ts
+src/domain/settings.ts, settings.test.ts
+src/data/backup.ts, src/data/backupMeta.ts
+src/features/progress/ProgressPage.tsx
+src/features/settings/SettingsPage.tsx
+src/features/settings/WritingTypesSection.tsx
+src/features/settings/RubricsSection.tsx
+src/features/settings/BackupSection.tsx
+src/app/ThemeProvider.tsx, ThemeContext.ts
+tests/e2e/progress-settings.spec.ts
+```
+
+### Verification (Phase 5 checkpoint and final)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run lint` | Pass |
+| `npm test` | 13 files, 151 tests pass |
+| `npm run build` | Pass, no chunk-size warning: main JS 460.00 kB (gzip 143.17 kB), CSS 29.50 kB (gzip 5.96 kB); lazy chunks Settings 20.72 kB, BackupSection 99.55 kB (gzip 28.34 kB), Score 10.27 kB, Progress 9.85 kB, History 9.37 kB |
+| Playwright (progress/settings) | 3 cases passed on desktop and mobile Chromium (plus the full 52-test suite) |
+| Progress e2e coverage | empty state; two scored attempts on one question; 8 week columns with current week = 2 attempts; SVG chart + 4-series legend + data table values (Task Response 7.0/7.0, Grammar 6.0/7.0) + App estimate caption; error tags "article" 2 times then "cohesion" 1 time; survives reload; no horizontal overflow |
+| Settings e2e coverage | theme select synced with header; new rubric validation and creation (custom 1-5 scale, 0.5 step, round to nearest); new writing type with 80-character minimum and the custom rubric; survives reload; Chinese text counts 5 / 80 characters; custom rubric scoring shows 1.0-5.0 options, 4.5 overall, no ielts.org link; in-use rubric delete error and Cancel |
+| Backup e2e coverage | Home reminder before any backup; export download validated in the test (app/version, 4 types, 3 rubrics, 1 question with base64 PNG, attempt snapshot image, 1 score with overall, notes and error tags); status changes to recent backup and Home reminder disappears; cancel wipe keeps data; confirm wipe empties questions/history/progress and restores 4 types + 3 rubrics; invalid JSON and wrong-shape files rejected; import asks first, Cancel keeps wiped state; Replace restores question, image (naturalWidth 1), tags, history score, notes, error tag, progress table/legend and week count |
+
+Not verified at this checkpoint: Firefox/Safari and real mobile devices; very
+large images in backups (tested with a 1x1 PNG).
+
+## Phase 6 — Polish
+
+**Status: Done (2026-12-24).**
+
+### What was built
+
+- **Keyboard and focus:**
+  - `AppLayout` now scrolls to the top and moves focus to `<main>` on
+    client-side navigation, while initial page load does not steal focus (the
+    Skip to content control stays the first Tab stop).
+  - Shared `InlineConfirm` component: captures the opener, focuses the
+    confirm button for deletes or the safe Cancel button for destructive
+    import/wipe actions, and returns focus to the opener on Cancel. Used in
+    Settings; question-bank and submit confirmations manage focus similarly.
+  - New forms have labelled controls and inline errors connected with
+    `aria-invalid` and `aria-describedby`; notices use `role="status"` and
+    errors use `role="alert"`.
+- **Loading, empty and error states:**
+  - `useAsyncData` provides loading, ready and error-with-retry states for
+    Score, History, Progress and Settings.
+  - Every list has an empty state (drafts, question bank and search,
+    previous scores, history and filtered history, progress, charts, error
+    tags, settings lists, backup never exported).
+  - Top-level `ErrorBoundary` shows a friendly fallback ("Something went
+    wrong", Reload Writing Lab, Back to home) if a render error ever occurs.
+- **Mobile layout:** new screens stack cleanly at phone widths; wide tables
+  and the trend chart scroll inside their own containers while the page
+  itself never scrolls sideways; settings rows, history cards, scoring fields
+  and progress charts have narrow-screen rules.
+- **Bundle and cleanup:** Score, History, Progress and Settings routes are
+  lazy-loaded with matching loading fallbacks; Backup (with Zod) is a separate
+  lazy chunk. The obsolete `PhaseNotice` placeholder was removed; every
+  outline screen is implemented.
+- **Tests:** `tests/e2e/polish.spec.ts` covers the skip link, Tab order into
+  page content, focus after route navigation, Enter opening the question
+  editor with focus in Title, one `h1` per screen, empty states and no
+  sideways overflow on every route including not-found states.
+- **Not included (nice-to-have from the outline):** mock test (Task 1 +
+  Task 2, 60 min), focus mode, font size, planning/writing/checking timer
+  split, question random pick and favourites, Markdown export of one attempt,
+  and text diff in the comparison.
+
+### Key files
+
+```
+src/app/AppLayout.tsx          route-change scroll + focus
+src/app/ErrorBoundary.tsx      top-level fallback
+src/app/routes.tsx, lazyPages.tsx, LoadingScreen.tsx
+src/ui/InlineConfirm.tsx
+src/ui/useAsyncData.ts
+src/app/styles.css             responsive rules for scoring, history, progress, settings
+tests/e2e/polish.spec.ts
+```
+
+### Final verification (all phases, final code)
+
+| Check | Command | Result |
+|---|---|---|
+| Typecheck | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | Pass, no warnings |
+| Unit tests | `npm test` | Pass: 13 files, 151 tests |
+| Production build | `npm run build` | Pass, no warnings: main JS 460.00 kB (gzip 143.17 kB); lazy chunks History 9.37 kB, Progress 9.85 kB, Score 10.27 kB, Settings 20.72 kB, BackupSection 99.55 kB (gzip 28.34 kB) |
+| Playwright e2e | `npm run test:e2e` | Pass: 52 tests = 26 cases x desktop Chromium and Pixel 7 mobile Chromium |
+| Production preview walkthrough | `vite preview` (port 4177) + headless Chromium | Desktop: scoring form, two saved scores, history comparison, progress charts, settings and home backup reminder reviewed in screenshots. Mobile 390px: scoring, progress, history and settings; no sideways overflow (390 = 390) and zero console errors or failed requests |
+| Contrast | Node calculation of colour pairs | All text pairs checked pass WCAG AA; lowest remains 5.30:1 (light accent on accent-soft). Chart series colours are also at least 4.5:1 against their surfaces |
+
+E2E suite totals by file (each run on desktop and mobile): shell 7, database
+harness 1, question bank 4, writing workspace 6, self-scoring and history 3,
+progress/settings/backup 3, polish 2 = 26 cases, 52 tests.
+
+### Not verified
+
+- Firefox and Safari/WebKit; iOS Safari download/Blob/IndexedDB quirks.
+- Physical phones and tablets (mobile uses Pixel 7 viewport emulation in
+  Chromium).
+- A real screen reader (focus order, labelling and live regions were tested
+  programmatically).
+- The browser's visible spellchecker underline; real OS file picker dialogs
+  (Playwright sets files and captures downloads programmatically).
+- Very large backups or hundreds of questions/attempts/weeks of history
+  (charts render all loaded points without pagination).
+- A real laptop sleep/hibernate (timer jumps are tested with Playwright's fake
+  clock).
+
+### Decisions and assumptions
+
+1. Scoring and re-scoring always use the writing type's current rubric; old
+   scores keep their own rubric snapshot. If the current rubric is missing,
+   the newest score's snapshot is used.
+2. History lists submitted attempts only; drafts stay on Home. Filters use
+   attempt snapshots, so editing a question or type does not rewrite history.
+3. Comparison matches criteria by name across rubric versions and compares the
+   latest score of each attempt; it does not diff the texts.
+4. Progress trends use the latest score of each submitted attempt; error tag
+   counts also come from those latest scores. Weeks start on local Monday.
+5. Import replaces all current data after an in-page confirmation; wiping
+   restores the four built-in writing types and three built-in rubrics.
+   Backups do not include the theme or last-backup time in localStorage.
+6. Backup JSON images are `{ type, base64 }`; the backup file name uses the
+   local export date. Last-backup time is stored separately in localStorage.
+7. Nice-to-have features listed above (mock test, focus mode, font size,
+   timer split, random pick, favourites, Markdown export, text diff) were not
+   implemented.
+
 ## How to run
 
 On this machine PowerShell blocks `npm.ps1`, so the commands below use
@@ -497,59 +775,77 @@ npm.cmd run test:e2e     # builds, then runs Playwright; first time: npx.cmd pla
 `test:e2e` needs ports 4173 (preview) and 5174 (dev server for the database
 harness) free. If a stale server is left running, stop it before rerunning.
 
-## What to check yourself (Phases 0-3)
+## What to check yourself (all phases)
 
 Shell and theme:
 
-1. Home shows "Writing Lab" with the five primary nav links and a working
-   theme selector (Dark / Light / System remembered after reload).
-2. Press Tab once; "Skip to content" appears and moves focus to the page
-   content. An unknown address such as `/#/nope` offers "Back to home".
+1. Home shows "Writing Lab" with the five primary nav links and a theme
+   selector. Changing the theme in the header and in Settings keeps both in
+   sync and survives a reload. With no data, Home shows "No drafts yet" and
+   no backup reminder.
+2. Press Tab once: "Skip to content" appears and Enter moves focus into the
+   page. After clicking a nav link, focus moves to the new screen's content.
+   An unknown address such as `/#/nope` offers "Back to home".
 
 Question bank:
 
 3. Open **Questions** → **New question**. Submitting empty shows inline errors.
    Add a question with title, writing type, tags, prompt and an image; reload
-   and confirm card, tags and image are still there.
-4. Edit it: change text, remove the image, save, reload; edit again, add an
-   image, save, reload. Cancel on an edit leaves the question unchanged.
-5. Search by a title word, a prompt word, a tag and an accent-free Vietnamese
-   word (for example `tieng viet`); filter by writing type; a no-match search
-   shows the empty state with working clear buttons.
-6. Delete asks inside the card; Cancel keeps the question, Delete question
-   removes it, reload confirms it is gone.
+   and confirm card, tags and image are still there. Edit/remove/re-add the
+   image, search by words/tags/accent-free Vietnamese, filter by type, and
+   delete with the in-page confirmation (Cancel keeps it).
 
 Writing workspace:
 
-7. On a question card click **Start writing**, choose Practice + Countdown and
-   start. Type: the word count updates live and the minimum warning stays
-   non-blocking. Wait about a second, reload: text, notes, count and timer are
-   restored.
-8. Practice: Pause freezes the timer; Resume continues without counting the
-   pause. With a short limit (for example 6 minutes) the 5-minute and
-   1-minute warnings appear, and at zero the timer shows Overtime while the
-   editor stays editable.
-9. Exam: there is no Pause button and no spellcheck; with a 1-minute limit it
-   saves and locks automatically at zero and shows "Submitted answer".
-10. Manual submit asks inside the page: "Keep writing" returns to the editor,
-    "Submit and lock" shows the read-only view; reload stays locked. "Score
-    this attempt" opens the Phase 4 placeholder screen.
-11. Home lists the draft under **Continue a draft**; **Resume writing** reopens
-    it. On a narrow/phone viewport the question, notes and editor stack and
-    the timer/count bar stays visible at the top with no sideways scrolling.
+4. On a question card click **Start writing**, choose Practice + Countdown.
+   Word/character count updates live; wait about a second and reload: text,
+   notes, count and timer come back. Pause/Resume freezes and shifts the timer;
+   the 5- and 1-minute warnings and practice Overtime work (try 6 minutes).
+5. Exam has no Pause button and no spellcheck; with a 1-minute limit it saves
+   and locks automatically at zero. Manual submit asks in-page.
+6. Home lists the draft under **Continue a draft**; **Resume writing** opens it.
+
+Self-scoring and history:
+
+7. On a submitted attempt click **Score this attempt**. Choose bands for the
+   four IELTS criteria (hints shown; ielts.org linked). The overall preview
+   shows "App estimate" (7,6,6,6 → 6.0; 7,6,6,7 → 6.5). Add notes and error
+   tags and save; save another score with different bands. Reload: both scores
+   are listed newest first and the older one keeps its notes and bands.
+8. Open **History**: attempts show latest overall and score count. Use
+   **Rewrite** to start a linked second attempt on the same question, submit
+   and score it. Tick **Compare** on both attempts to see the criterion table
+   and overalls; test the search, writing-type and score-status filters and
+   the no-match empty state.
+
+Progress, settings and backup:
+
+9. **Progress**: after two scored attempts, check the 8-week chart (current
+   week shows 2), the band trend chart, legend, data table and error-tag bars.
+   Empty states appear before any attempts or scores exist.
+10. **Settings**: change the theme; add a custom rubric (for example bands 1–5,
+    step 0.5, round to nearest 0.5) and a custom writing type (15 minutes,
+    minimum 80 characters, that rubric). Create a question with the custom
+    type, write Chinese text (我喜欢学习。 → 5 / 80 characters), and score it
+    with the custom rubric. Deleting a rubric still used by a type shows an
+    error.
+11. **Backup**: with data present, Home shows "Back up your data" if there is
+    no recent backup. In Settings export a backup: a JSON file downloads and
+    "Last backup" updates. Click **Clear all data**, cancel once, then confirm:
+    questions, history and progress are empty and the four built-in writing
+    types and three rubrics are back. Import a bad file to see the error, then
+    import the exported file (Cancel first, then Replace my data): questions,
+    image, attempt, score, notes and error tags all return.
 
 Commands:
 
 ```
-npm.cmd test        # 9 files, 106 tests
-npm.cmd run test:e2e  # builds, then 36 Playwright tests on desktop + mobile Chromium
+npm.cmd test          # 13 files, 151 tests
+npm.cmd run test:e2e  # builds, then 52 Playwright tests on desktop + mobile Chromium
 ```
 
-## Next phase
+## Status
 
-Phase 4 — Self-scoring and history: rubric-based scoring screen (band per
-criterion, notes/evidence per criterion, checklist hints, ielts.org link,
-"App estimate" label), re-scoring appends a new score, history with filters
-and comparison, and a "Rewrite" action that starts a new attempt linked to the
-old one. Done when one question holds 2+ attempts and one attempt holds 2+
-scores. Not started; waiting for approval.
+All seven phases (0-6) are complete. The remaining optional nice-to-haves from
+the outline are listed in Phase 6 above. Any future schema change must add a
+new Dexie version upgrade that keeps existing user data.

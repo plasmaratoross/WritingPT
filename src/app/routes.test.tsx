@@ -1,6 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter, useRoutes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { ThemeProvider } from './ThemeProvider';
 import { routes } from './routes';
 
 function renderAt(path: string): string {
@@ -8,9 +9,11 @@ function renderAt(path: string): string {
     return useRoutes(routes);
   }
   return renderToString(
-    <MemoryRouter initialEntries={[path]}>
-      <TestHarness />
-    </MemoryRouter>,
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <TestHarness />
+      </MemoryRouter>
+    </ThemeProvider>,
   ).replaceAll('<!-- -->', '');
 }
 
@@ -30,15 +33,39 @@ describe('router', () => {
     expect(html).not.toContain('not built yet');
   });
 
-  it.each([
-    ['/history', 'History', 'Phase 4'],
-    ['/progress', 'Progress', 'Phase 5'],
-    ['/settings', 'Settings', 'Phases 5 and 6'],
-  ])('renders %s with an honest upcoming-phase notice', (path, heading, phase) => {
-    const html = renderAt(path);
-    expect(html).toContain(`<h1 id="page-title">${heading}</h1>`);
-    expect(html).toContain(`Planned for ${phase}`);
-    expect(html).toContain('This screen is not built yet.');
+  it('renders the history screen loader', () => {
+    const html = renderAt('/history');
+    expect(html).toContain('<h1>History</h1>');
+    expect(html).toContain('Loading attempts…');
+    expect(html).not.toContain('not built yet');
+  });
+
+  it('renders the progress screen loader', () => {
+    const html = renderAt('/progress');
+    expect(html).toContain('<h1>Progress</h1>');
+    expect(html).toContain('Loading progress…');
+    expect(html).not.toContain('not built yet');
+  });
+
+  it('renders the settings screen loader (appearance and backup load with the page)', () => {
+    const html = renderAt('/settings');
+    expect(html).toContain('<h1>Settings</h1>');
+    expect(html).toContain('Loading settings…');
+    expect(html).not.toContain('not built yet');
+  });
+
+  it('every outline screen is built (no upcoming-phase notices remain)', () => {
+    for (const path of [
+      '/',
+      '/questions',
+      '/history',
+      '/progress',
+      '/settings',
+      '/write/attempt-1',
+      '/score/attempt-1',
+    ]) {
+      expect(renderAt(path)).not.toContain('not built yet');
+    }
   });
 
   it('renders the writing workspace loader for /write/:attemptId', () => {
@@ -48,10 +75,11 @@ describe('router', () => {
     expect(html).not.toContain('not built yet');
   });
 
-  it('passes the attempt id to the scoring screen', () => {
+  it('renders the scoring loader for /score/:attemptId', () => {
     const html = renderAt('/score/attempt-xyz');
-    expect(html).toContain('<h1 id="page-title">Self-scoring</h1>');
-    expect(html).toContain('attempt-xyz');
+    expect(html).toContain('Self-scoring');
+    expect(html).toContain('Loading attempt…');
+    expect(html).not.toContain('not built yet');
   });
 
   it('shows a not-found screen for unknown addresses', () => {

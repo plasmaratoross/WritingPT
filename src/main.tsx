@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
+import { ErrorBoundary } from './app/ErrorBoundary';
+import { ThemeProvider } from './app/ThemeProvider';
 import { router } from './app/router';
 import { openDatabase } from './data/db';
 import './app/styles.css';
@@ -16,6 +18,10 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <ThemeProvider>
+      <ErrorBoundary>
+        <RouterProvider router={router} />
+      </ErrorBoundary>
+    </ThemeProvider>
   </StrictMode>,
 );

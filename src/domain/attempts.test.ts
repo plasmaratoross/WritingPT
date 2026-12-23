@@ -3,9 +3,10 @@ import {
   MAX_TIMER_MINUTES,
   MIN_TIMER_MINUTES,
   buildAttemptStart,
+  buildRewriteStart,
   validateTimerMinutes,
 } from './attempts';
-import type { Question, WritingType } from './models';
+import type { Attempt, Question, WritingType } from './models';
 import { RUBRIC_IDS, WRITING_TYPE_IDS } from './presets';
 
 const TYPE: WritingType = {
@@ -109,6 +110,87 @@ describe('buildAttemptStart', () => {
         timer: 'countdown',
         minutes: 0,
         now: 1000,
+      }),
+    ).toThrow(RangeError);
+  });
+});
+
+describe('buildRewriteStart', () => {
+  function makePrevious(): Attempt {
+    return {
+      id: 'old-attempt',
+      questionId: 'question-1',
+      questionSnapshot: {
+        title: 'Old title',
+        prompt: 'Old prompt',
+        tags: ['education'],
+      },
+      typeSnapshot: { ...TYPE },
+      mode: 'exam',
+      status: 'submitted',
+      text: 'Old submitted text',
+      notes: 'Old notes',
+      count: 12,
+      startedAt: 1000,
+      submittedAt: 5000,
+    };
+  }
+
+  it('links the new attempt to the old one and copies its snapshots', () => {
+    const previous = makePrevious();
+    const start = buildRewriteStart(previous, {
+      mode: 'practice',
+      timer: 'countdown',
+      minutes: 20,
+      now: 9000,
+    });
+
+    expect(start.parentAttemptId).toBe('old-attempt');
+    expect(start.questionId).toBe('question-1');
+    expect(start.mode).toBe('practice');
+    expect(start.startedAt).toBe(9000);
+    expect(start.deadlineAt).toBe(9000 + 20 * 60_000);
+    expect(start.questionSnapshot).toEqual(previous.questionSnapshot);
+    expect(start.questionSnapshot).not.toBe(previous.questionSnapshot);
+    expect(start.typeSnapshot).toEqual(previous.typeSnapshot);
+    expect(start.typeSnapshot).not.toBe(previous.typeSnapshot);
+  });
+
+  it('leaves deadlineAt off for a count-up rewrite', () => {
+    const start = buildRewriteStart(makePrevious(), {
+      mode: 'practice',
+      timer: 'count-up',
+      minutes: 0,
+      now: 9000,
+    });
+    expect(start.deadlineAt).toBeUndefined();
+    expect('deadlineAt' in start).toBe(false);
+  });
+
+  it('keeps working after the previous snapshot is mutated', () => {
+    const previous = makePrevious();
+    const start = buildRewriteStart(previous, {
+      mode: 'practice',
+      timer: 'count-up',
+      minutes: 0,
+      now: 9000,
+    });
+    previous.questionSnapshot.tags.push('changed');
+    previous.questionSnapshot.title = 'Changed title';
+    previous.typeSnapshot.name = 'Changed type';
+
+    expect(start.questionSnapshot.tags).toEqual(['education']);
+    expect(start.questionSnapshot.title).toBe('Old title');
+    expect(start.typeSnapshot.name).toBe('Task 2 (essay)');
+  });
+
+  it('rejects an invalid countdown length', () => {
+    expect(() =>
+      buildRewriteStart(makePrevious(), {
+        mode: 'practice',
+        timer: 'countdown',
+        minutes: 0,
+        now: 9000,
       }),
     ).toThrow(RangeError);
   });

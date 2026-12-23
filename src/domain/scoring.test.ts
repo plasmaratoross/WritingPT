@@ -7,9 +7,11 @@ import {
   HALF_BAND_NEAREST,
   WHOLE_BAND_DOWN,
   average,
+  formatBand,
   mockWritingBand,
   roundScore,
   rubricOverall,
+  rubricScaleValues,
   taskBand,
   validateCriterionValue,
 } from './scoring';
@@ -192,6 +194,34 @@ describe('rubricOverall', () => {
     expect(
       rubricOverall(rubric, { ...TASK_1_VALUES_7657, 'task-response': 0 }),
     ).toBe(6.5);
+  });
+});
+
+describe('rubricScaleValues and formatBand', () => {
+  it('lists whole IELTS bands from 0 to 9', () => {
+    expect(rubricScaleValues(builtInRubric(RUBRIC_IDS.ieltsTask1))).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+  });
+
+  it('supports custom fractional scales without floating point noise', () => {
+    expect(rubricScaleValues({ scaleMin: 1, scaleMax: 5, step: 0.5 })).toEqual([
+      1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5,
+    ]);
+    expect(rubricScaleValues({ scaleMin: 0, scaleMax: 1, step: 0.1 })).toEqual([
+      0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
+    ]);
+  });
+
+  it('returns no values for an invalid scale', () => {
+    expect(rubricScaleValues({ scaleMin: 5, scaleMax: 1, step: 1 })).toEqual([]);
+    expect(rubricScaleValues({ scaleMin: 0, scaleMax: 9, step: 0 })).toEqual([]);
+  });
+
+  it('formats bands with one decimal place', () => {
+    expect(formatBand(6)).toBe('6.0');
+    expect(formatBand(6.5)).toBe('6.5');
+    expect(formatBand(9)).toBe('9.0');
   });
 });
 

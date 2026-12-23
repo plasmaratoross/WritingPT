@@ -67,10 +67,10 @@ test.describe('app shell', () => {
 
     const directVisits: Array<[string, string, string]> = [
       ['/#/write/attempt-123', 'Attempt not found', 'does not exist'],
-      ['/#/score/attempt-123', 'Self-scoring', 'attempt-123'],
-      ['/#/history', 'History', 'compare drafts'],
-      ['/#/progress', 'Progress', 'band trends'],
-      ['/#/settings', 'Settings', 'Phases 5 and 6'],
+      ['/#/score/attempt-123', 'Attempt not found', 'Self-scoring'],
+      ['/#/history', 'History', 'compare two drafts'],
+      ['/#/progress', 'Progress', 'No progress yet'],
+      ['/#/settings', 'Settings', 'Writing types'],
     ];
 
     for (const [hash, heading, detail] of directVisits) {

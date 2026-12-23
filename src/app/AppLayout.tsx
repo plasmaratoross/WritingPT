@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 
 interface NavItem {
@@ -18,6 +18,19 @@ const NAV_ITEMS: readonly NavItem[] = [
 
 export function AppLayout() {
   const mainRef = useRef<HTMLElement>(null);
+  const location = useLocation();
+  const previousPathRef = useRef<string | null>(null);
+
+  // On client-side navigation, start at the top of the new screen and move
+  // focus to <main> so keyboard and screen-reader users land on the new page.
+  useEffect(() => {
+    const path = location.pathname;
+    if (previousPathRef.current !== null && previousPathRef.current !== path) {
+      window.scrollTo(0, 0);
+      mainRef.current?.focus();
+    }
+    previousPathRef.current = path;
+  }, [location.pathname]);
 
   return (
     <div className="app-shell">
